@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>For Nia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Cormorant+Garamond:ital,wght@0,400;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --pink: #ff5da2;
+    --pink-soft: #ffb3d1;
+    --cream: #fbeee2;
+    --heart-red: #ff4d6d;
+  }
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    background:#050107;
+    overflow:hidden;
+    font-family:'Cormorant Garamond', serif;
+  }
+  canvas{ position:fixed; top:0; left:0; display:block; }
+  #bgCanvas{ z-index:0; }
+  #fxCanvas{ z-index:1; }
+
+  .overlay{
+    position:fixed;
+    left:50%;
+    transform:translate(-50%, -50%);
+    text-align:center;
+    z-index:2;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity 2.2s ease;
+    width:92vw;
+    max-width:640px;
+  }
+
+  #labelText{
+    top:50%;
+    font-family:'Great Vibes', cursive;
+    font-size:clamp(28px, 6.4vw, 52px);
+    letter-spacing:1px;
+    background:linear-gradient(180deg,#fff2f6 0%, var(--pink) 55%, #ff8fb8 100%);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    filter:drop-shadow(0 0 14px rgba(255,93,162,0.65)) drop-shadow(0 0 30px rgba(255,93,162,0.35));
+    white-space:nowrap;
+  }
+  #labelText .heart{
+    color:var(--heart-red);
+    -webkit-text-fill-color:var(--heart-red);
+    filter:drop-shadow(0 0 10px rgba(255,77,109,0.9));
+  }
+
+  #quoteText{
+    top:auto;
+    bottom:7vh;
+    left:50%;
+    transform:translateX(-50%);
+    font-style:italic;
+    font-weight:400;
+    font-size:clamp(15px, 2.6vw, 21px);
+    line-height:1.6;
+    color:var(--pink-soft);
+    text-shadow:0 0 18px rgba(255,93,162,0.45);
+  }
+  #quoteText::before{
+    content:"❤";
+    display:block;
+    font-style:normal;
+    color:var(--heart-red);
+    font-size:14px;
+    margin-bottom:14px;
+    opacity:0.85;
+    text-shadow:0 0 10px rgba(255,77,109,0.8);
+  }
+
+  #replayBtn{
+    position:fixed;
+    right:18px;
+    bottom:18px;
+    z-index:3;
+    width:44px;
+    height:44px;
+    border-radius:50%;
+    border:1px solid rgba(255,179,209,0.35);
+    background:rgba(20,6,14,0.45);
+    color:var(--pink-soft);
+    font-size:18px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity 1s ease, transform .2s ease;
+    backdrop-filter:blur(4px);
+  }
+  #replayBtn:active{ transform:scale(0.9); }
+
+  .show{ opacity:1 !important; pointer-events:auto; }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<canvas id="fxCanvas"></canvas>
+
+<div class="overlay" id="labelText">I Love <span class="heart">❤</span> You Nia</div>
+<div class="overlay" id="quoteText">I could tell you I miss you, but that feels too small. I miss the sound of you, the thought of you, the little moments that become strangely empty when you aren&rsquo;t there.</div>
+
+<button id="replayBtn" title="Replay">&#8635;</button>
+
+<script>
+(function(){
+  "use strict";
+
+  const bgCanvas = document.getElementById('bgCanvas');
+  const fxCanvas = document.getElementById('fxCanvas');
+  const bgCtx = bgCanvas.getContext('2d');
+  const fxCtx = fxCanvas.getContext('2d');
+  const labelEl = document.getElementById('labelText');
+  const quoteEl = document.getElementById('quoteText');
+  const replayBtn = document.getElementById('replayBtn');
+
+  let W = 0, H = 0, DPR = 1;
+
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    [bgCanvas, fxCanvas].forEach(c=>{
+      c.width = W * DPR;
+      c.height = H * DPR;
+      c.style.width = W + 'px';
+      c.style.height = H + 'px';
+    });
+    bgCtx.setTransform(DPR,0,0,DPR,0,0);
+    fxCtx.setTransform(DPR,0,0,DPR,0,0);
+    initRain();
+  }
+
+  /* ---------------- Matrix rain ---------------- */
+  const GLYPHS = ['L','O','V','E','❤','I','U','Y','0','1','・','•'];
+  let columns = [];
+  const FONT_SIZE = 16;
+
+  function initRain(){
+    const count = Math.ceil(W / FONT_SIZE) + 2;
+    columns = new Array(count).fill(0).map((_, i)=>{
+      return {
+        x: i * FONT_SIZE,
+        y: Math.random() * -H,
+        speed: 0.6 + Math.random() * 1.8,
+        tint: Math.random() < 0.16 ? 'white' : 'pink',
+        len: 8 + Math.floor(Math.random()*14),
+        chars: []
+      };
+    });
+  }
+
+  function drawRain(){
+    bgCtx.fillStyle = 'rgba(5,1,7,0.16)';
+    bgCtx.fillRect(0,0,W,H);
+    bgCtx.font = FONT_SIZE + 'px monospace';
+    bgCtx.textAlign = 'center';
+
+    for(const col of columns){
+      col.y += col.speed;
+      if(col.y - col.len*FONT_SIZE > H){
+        col.y = Math.random() * -300;
+        col.speed = 0.6 + Math.random() * 1.8;
+        col.tint = Math.random() < 0.16 ? 'white' : 'pink';
+      }
+      for(let i=0;i<col.len;i++){
+        const cy = col.y - i*FONT_SIZE;
+        if(cy < -FONT_SIZE || cy > H+FONT_SIZE) continue;
+        const glyph = GLYPHS[Math.floor(Math.random()*GLYPHS.length)];
+        const fade = 1 - (i/col.len);
+        let color;
+        if(i === 0){
+          color = col.tint === 'white' ? `rgba(255,246,250,${0.9*fade+0.1})` : `rgba(255,170,205,${0.9*fade+0.1})`;
+        } else {
+          color = col.tint === 'white' ? `rgba(230,220,225,${0.5*fade})` : `rgba(255,80,150,${0.55*fade})`;
+        }
+        bgCtx.fillStyle = color;
+        bgCtx.fillText(glyph, col.x, cy);
+      }
+    }
+  }
+
+  /* ---------------- Particle text / heart ---------------- */
+  const POOL = 850;
+  let particles = [];
+
+  function makeParticlePool(){
+    particles = new Array(POOL).fill(0).map(()=>({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      tx: W/2, ty: H/2,
+      size: 1 + Math.random()*1.8,
+      color: 'cream',
+      speed: 0.05 + Math.random()*0.06
+    }));
+  }
+
+  function sampleTextPoints(text, sizePx){
+    const off = document.createElement('canvas');
+    const w = Math.min(W*1.4, 1400), h = 420;
+    off.width = w; off.height = h;
+    const octx = off.getContext('2d');
+    octx.fillStyle = '#000';
+    octx.fillRect(0,0,w,h);
+    octx.fillStyle = '#fff';
+    octx.font = `900 ${sizePx}px 'Arial Black', Arial, sans-serif`;
+    octx.textAlign = 'center';
+    octx.textBaseline = 'middle';
+    octx.fillText(text, w/2, h/2);
+    const data = octx.getImageData(0,0,w,h).data;
+    const pts = [];
+    const step = 4;
+    for(let y=0;y<h;y+=step){
+      for(let x=0;x<w;x+=step){
+        const idx = (y*w+x)*4;
+        if(data[idx] > 120){
+          pts.push({ x: (x - w/2) + W/2, y: (y - h/2) + H/2 });
+        }
+      }
+    }
+    return pts;
+  }
+
+  function sampleHeartPoints(){
+    const pts = [];
+    const scale = Math.min(W,H) * 0.017;
+    const cx = W/2, cy = H/2 - Math.min(W,H)*0.02;
+    const rings = [0.94, 1.0, 1.06];
+    for(const r of rings){
+      for(let t=0; t<Math.PI*2; t+=0.028){
+        const x = 16*Math.pow(Math.sin(t),3);
+        const y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t);
+        pts.push({
+          x: cx + x*scale*r + (Math.random()-0.5)*3,
+          y: cy - y*scale*r + (Math.random()-0.5)*3
+        });
+      }
+    }
+    return pts;
+  }
+
+  function resampleToPool(points){
+    const out = new Array(POOL);
+    if(points.length === 0){
+      for(let i=0;i<POOL;i++) out[i] = {x:W/2,y:H/2};
+      return out;
+    }
+    for(let i=0;i<POOL;i++){
+      const p = points[i % points.length];
+      out[i] = { x: p.x + (Math.random()-0.5)*2, y: p.y + (Math.random()-0.5)*2 };
+    }
+    return out;
+  }
+
+  function setTargets(points, color){
+    const targets = resampleToPool(points);
+    for(let i=0;i<POOL;i++){
+      particles[i].tx = targets[i].x;
+      particles[i].ty = targets[i].y;
+      particles[i].color = color;
+    }
+  }
+
+  function scatterTargets(){
+    for(const p of particles){
+      p.tx = Math.random()*W;
+      p.ty = Math.random()*H;
+    }
+  }
+
+  function drawParticles(){
+    fxCtx.clearRect(0,0,W,H);
+    for(const p of particles){
+      p.x += (p.tx - p.x) * p.speed;
+      p.y += (p.ty - p.y) * p.speed;
+      const isCream = p.color === 'cream';
+      fxCtx.beginPath();
+      fxCtx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+      fxCtx.fillStyle = isCream ? 'rgba(251,238,226,0.95)' : 'rgba(255,93,162,0.95)';
+      fxCtx.shadowBlur = isCream ? 6 : 9;
+      fxCtx.shadowColor = isCream ? 'rgba(255,240,230,0.8)' : 'rgba(255,93,162,0.9)';
+      fxCtx.fill();
+    }
+  }
+
+  /* ---------------- Main loop ---------------- */
+  function loop(){
+    drawRain();
+    drawParticles();
+    requestAnimationFrame(loop);
+  }
+
+  const wait = ms => new Promise(res => setTimeout(res, ms));
+
+  async function playSequence(){
+    labelEl.classList.remove('show');
+    quoteEl.classList.remove('show');
+    replayBtn.classList.remove('show');
+    scatterTargets();
+
+    await wait(2600);
+
+    setTargets(sampleTextPoints('I', 220), 'cream');
+    await wait(2600);
+
+    setTargets(sampleTextPoints('You', 170), 'cream');
+    await wait(2600);
+
+    setTargets(sampleTextPoints('Love', 150), 'cream');
+    await wait(2800);
+
+    setTargets(sampleHeartPoints(), 'pink');
+    await wait(2400);
+
+    labelEl.classList.add('show');
+    await wait(2600);
+
+    quoteEl.classList.add('show');
+    await wait(600);
+
+    replayBtn.classList.add('show');
+  }
+
+  replayBtn.addEventListener('click', ()=>{ playSequence(); });
+
+  window.addEventListener('resize', resize);
+  resize();
+  makeParticlePool();
+  loop();
+  playSequence();
+})();
+</script>
+</body>
+</html>
